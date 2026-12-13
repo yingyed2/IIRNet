@@ -59,8 +59,11 @@ def main():
     parser.add_argument("--num-examples", type=int, default=1000)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--seed", type=int, default=20261101)
-    parser.add_argument("--output-dir", type=Path, default=Path("results/cd_eval"))
+    parser.add_argument("--abcd", action="store_true", help="Use paper family labels A-D")
+    parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
+    if args.output_dir is None:
+        args.output_dir = Path("results/final/abcd" if args.abcd else "results/cd_eval")
 
     model = MLPModel.load_from_checkpoint(str(args.checkpoint), map_location="cpu")
     model.eval()
@@ -73,15 +76,29 @@ def main():
     results = []
     saved_filters = {}
 
-    for offset, (label, method) in enumerate(
-        (("C", "uniform_disk"), ("D", "uniform_mag_disk"))
-    ):
+    families = [("C", "uniform_disk", 0), ("D", "uniform_mag_disk", 1)]
+    if args.abcd:
+        # Keep each generator's Update 3 seed, but label C/D by the actual radius law.
+        families = [
+            ("A", "normal_poly", 2),
+            ("B", "normal_biquad", 3),
+            ("C", "uniform_mag_disk", 1),  # r = 0.9 * sqrt(U)
+            ("D", "uniform_disk", 0),      # uniform radius up to 0.9
+        ]
+
+    for label, method, offset in families:
         torch.manual_seed(args.seed + offset)
         np.random.seed(args.seed + offset)
 
         metrics, target_sos = evaluate_family(
             model, method, args.num_examples, args.batch_size, num_points, order
         )
+        if not np.isfinite(target_sos).all() or not np.isfinite(metrics["pooled_rmse_db"]):
+            raise ValueError(f"Nonfinite coefficients or error in family {label}")
+        if args.abcd:
+            metrics["generator"] = method
+            metrics["seed"] = args.seed + offset
+            metrics["mse_db2"] = metrics["pooled_rmse_db"] ** 2
         results.append({"family": label, **metrics})
         saved_filters[label] = target_sos
 
@@ -99,10 +116,10 @@ def main():
         writer.writeheader()
         writer.writerows(results)
 
-    filters_path = args.output_dir / "test_filters.npz"
+    filters_path = args.output_dir / ("filters.npz" if args.abcd else "test_filters.npz")
     np.savez_compressed(filters_path, **saved_filters)
     print(f"Saved summary: {summary_path}")
-    print(f"Saved fixed test filters for later MYW comparison: {filters_path}")
+    print(f"Saved fixed filters for later MYW comparison: {filters_path}")
 
 
 if __name__ == "__main__":
