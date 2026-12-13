@@ -1,4 +1,6 @@
 import os
+import shutil
+from pathlib import Path
 import torch
 import numpy as np
 from argparse import ArgumentParser
@@ -32,6 +34,8 @@ if __name__ == "__main__":
     parser.add_argument("--num_train_examples", type=int, default=100000)
     parser.add_argument("--num_val_examples", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=14)
+    parser.add_argument("--early_stop_patience", type=int, default=0)
+    parser.add_argument("--min_delta", type=float, default=0.01)
 
     temp_args, _ = parser.parse_known_args()
 
@@ -47,6 +51,8 @@ if __name__ == "__main__":
     args = parser.parse_args()  # parse them args
     if args.filter_method == "abcd" and not args.val_filters:
         parser.error("--filter_method abcd requires --val_filters")
+    if args.early_stop_patience < 0 or args.min_delta < 0:
+        parser.error("Patience and min_delta must be nonnegative")
 
     # set the log/checkpoint directory
     args.default_root_dir = os.path.join(
@@ -55,7 +61,7 @@ if __name__ == "__main__":
         f"epochs={args.max_epochs}_filter-method={args.filter_method}_filter-order={args.model_order}_hidden-dim={args.hidden_dim}",
     )
     checkpoint_callback = pl.callbacks.ModelCheckpoint(
-        monitor="val_loss",
+        monitor="dB_MSE" if args.early_stop_patience else "val_loss",
         save_last=False,
         filename=f"{args.filter_method}" + "-{epoch:02d}-{step}",
     )
@@ -63,15 +69,17 @@ if __name__ == "__main__":
     learning_rate_callback = pl.callbacks.LearningRateMonitor(logging_interval="step")
 
     # init the trainer and model
-    trainer = pl.Trainer.from_argparse_args(
-        args,
-        callbacks=[
-            checkpoint_callback,
-            learning_rate_callback,
-            LogZPKCallback(),
-            LogTransferFnPlots(),
-        ],
-    )
+    callbacks = [checkpoint_callback, learning_rate_callback]
+    if args.early_stop_patience:
+        callbacks.append(pl.callbacks.EarlyStopping(
+            monitor="dB_MSE", mode="min", patience=args.early_stop_patience,
+            min_delta=args.min_delta, verbose=True,
+        ))
+        logger = pl.loggers.CSVLogger(args.default_root_dir)
+        trainer = pl.Trainer.from_argparse_args(args, callbacks=callbacks, logger=logger)
+    else:
+        callbacks.extend([LogZPKCallback(), LogTransferFnPlots()])
+        trainer = pl.Trainer.from_argparse_args(args, callbacks=callbacks)
 
     pl.seed_everything(args.seed)
 
@@ -256,4 +264,20 @@ if __name__ == "__main__":
         model = LSTMModel(**vars(args))
 
     # train!
+    if args.early_stop_patience:
+        # Different widths consume different numbers of random draws at initialization.
+        pl.seed_everything(args.seed)
     trainer.fit(model, train_dataloader, val_dataloader)
+
+    if args.early_stop_patience:
+        if trainer.interrupted:
+            raise SystemExit(130)
+        if not torch.isfinite(trainer.callback_metrics["dB_MSE"]):
+            raise RuntimeError("Nonfinite validation MSE")
+        out = Path("results/final/sweep") / args.experiment_name
+        out.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(logger.log_dir) / "metrics.csv", out / "metrics.csv")
+        shutil.copyfile(checkpoint_callback.best_model_path, out / "best.tmp")
+        (out / "best.tmp").replace(out / "best.ckpt")
+        print(f"Best validation MSE = {checkpoint_callback.best_model_score:.5f} dB^2")
+        print(f"Saved {out / 'best.ckpt'}")

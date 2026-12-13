@@ -123,6 +123,13 @@ class MLPModel(IIRNet):
 
     def configure_optimizers(self):
         optimizer = torch.optim.AdamW(self.parameters(), lr=self.hparams.lr)
+        if self.hparams.get("early_stop_patience", 0):
+            scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+                optimizer, mode="min", factor=0.3, patience=3, min_lr=1e-5,
+                threshold=self.hparams.min_delta, threshold_mode="abs",
+            )
+            return {"optimizer": optimizer, "lr_scheduler": scheduler, "monitor": "dB_MSE"}
+
         ms1 = int(self.hparams.max_epochs * 0.8)
         ms2 = int(self.hparams.max_epochs * 0.95)
         milestones = [ms1, ms2]

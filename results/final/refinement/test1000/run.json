@@ -1,0 +1,15 @@
+{
+  "checkpoint": "results\\final\\sweep\\final_abcd_3x64\\best.ckpt",
+  "filters": "results\\final\\test\\abcd_3x64\\filters.npz",
+  "device": "cuda",
+  "limit": 1000,
+  "batch_size": 64,
+  "output": "results\\final\\refinement\\test1000",
+  "cap": 4000,
+  "tol_db": 0.01,
+  "window": 50,
+  "min_steps": 100,
+  "lr": 0.01,
+  "checkpoint_sha256": "29453585e3c705a29306bdf2b78971b45a1c509675cc4cbb4c837a58122aa4d8",
+  "filters_sha256": "1f6c922205ed60e72f67f84227c0ca24b450c8b82958775b28378d4daafc3338"
+}

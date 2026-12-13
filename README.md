@@ -177,3 +177,95 @@ Evaluated the model against Modified Yule–Walker (MYW) on 2,000 unseen filters
 The MLP achieved lower overall RMSE and more consistent predictions, while MYW achieved lower median error but performed worse on difficult examples. Both methods produced stable filters across all test cases.
 
 Training, evaluation, and comparison scripts are included in the repository.
+## Final Project: Learned Initialization for IIR Filter Design
+
+The final project extends the previous IIRNet experiments
+to investigate the accuracy, computational efficiency,
+and convergence benefits of learned initialization.
+
+### Extensions
+
+- Expanded training and evaluation to filter families A-D.
+- Introduced validation-based early stopping.
+- Compared five MLP architectures across width and depth.
+- Constructed a FLOPs-MSE Pareto frontier.
+- Implemented adaptive Adam refinement with a maximum
+  of 4000 gradient steps.
+- Evaluated 1000 independent test filters per family,
+  for a total of 4000 targets.
+
+### Final Results
+
+Pooled magnitude-response RMSE (dB):
+
+| Family | Plain MLP | MYW | Random + GD | MLP + GD |
+|--------|-----------|-----|-------------|----------|
+| A | 3.7459 | 3.4469 | 2.7137 | 2.2849 |
+| B | 2.1535 | 3.7264 | 1.0212 | 0.6790 |
+| C | 1.5009 | 5.5548 | 0.4787 | 0.1007 |
+| D | 1.0053 | 2.4335 | 0.3638 | 0.0749 |
+| Overall | 2.342 | 3.954 | 1.481 | 1.193 |
+
+The hybrid MLP-initialized refinement method:
+
+- Achieved the lowest pooled RMSE across all four families.
+- Reduced overall pooled RMSE by 69.8% relative to MYW.
+- Reduced overall pooled RMSE by 19.4% relative to
+  randomly initialized gradient refinement.
+- Outperformed MYW on 3791 of 4000 test targets (94.8%).
+- Reduced median optimization steps by approximately 68-72%.
+- Achieved a 3.61x refinement-only runtime speedup
+  over random initialization.
+
+These results demonstrate that learned initialization
+improves both convergence speed and final approximation
+accuracy under the evaluated optimization budget and
+stopping criterion.
+
+### Architecture Efficiency
+
+The 3x64 MLP achieved the lowest validation MSE.
+The 1x32 architecture required approximately 60% fewer
+FLOPs with only a 5.9% increase in validation RMSE.
+
+### Figures
+
+![Architecture Pareto Frontier](results/final/sweep/pareto.png)
+
+![Refinement Convergence](results/final/refinement/test1000/convergence.png)
+
+![Final Accuracy](results/final/refinement/test1000/figures/accuracy_comparison.png)
+
+![Optimization Steps](results/final/refinement/test1000/figures/optimization_steps.png)
+
+![Representative Frequency Responses](results/final/refinement/test1000/figures/frequency_responses.png)
+
+### Reproduce Final Benchmark
+
+Run from the repository root with the project environment
+activated:
+
+```bash
+python -u -m experiments.benchmark_abcd \
+  --checkpoint results/final/sweep/final_abcd_3x64/best.ckpt \
+  --filters results/final/test/abcd_3x64/filters.npz \
+  --device cuda \
+  --limit 1000 \
+  --batch-size 64 \
+  --output results/final/refinement/test1000
+```
+
+Regenerate the final plots after completing the benchmark:
+
+```bash
+python -u -m experiments.plot_final
+```
+
+### Limitations
+
+- Architecture comparisons use a finite 80-epoch ceiling.
+- Optimization stopping does not guarantee global optimality.
+- Runtime comparisons exclude model training and initialization.
+- Family A remains more challenging than the other families
+  under the evaluated model and refinement configuration.
+
