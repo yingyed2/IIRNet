@@ -28,6 +28,8 @@ def fit_myw(target_sos, target_magnitude, num_points, order):
     _, nyquist_h = signal.sosfreqz(target_sos, worN=[np.pi])
     design_frequencies = np.append(frequencies, 1.0)
     design_magnitude = np.append(target_magnitude, np.abs(nyquist_h[0]))
+    if not np.isfinite(design_magnitude).all():
+        raise ValueError("Nonfinite MYW design magnitude")
 
     start = time.perf_counter()
     b, a = yulewalk(order, design_frequencies, design_magnitude, npt=num_points)
@@ -44,6 +46,11 @@ def fit_myw(target_sos, target_magnitude, num_points, order):
     return fitted_sos, elapsed_ms, max_radius
 
 
+def magnitude_mse(predicted_db, target_db, floor_db):
+    error = np.maximum(predicted_db, floor_db) - np.maximum(target_db, floor_db)
+    return float(np.mean(error ** 2))
+
+
 def mse_statistics(rows, field):
     mse = np.array([float(row[field]) for row in rows if row[field] != ""])
     if len(mse) == 0:
@@ -51,6 +58,7 @@ def mse_statistics(rows, field):
     individual_rmse = np.sqrt(mse)
     return {
         "n": int(len(mse)),
+        "mse_db2": float(np.mean(mse)),
         "pooled_rmse_db": float(np.sqrt(np.mean(mse))),
         "median_rmse_db": float(np.median(individual_rmse)),
         "p95_rmse_db": float(np.percentile(individual_rmse, 95)),
@@ -73,7 +81,7 @@ def main():
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
 
-    print("Loading saved test filters and trained MLP...", flush=True)
+    print("Loading saved filters and trained MLP...", flush=True)
     model = MLPModel.load_from_checkpoint(str(args.checkpoint), map_location="cpu")
     model.eval()
     num_points = int(model.hparams.num_points)
@@ -82,7 +90,10 @@ def main():
     rows = []
     family_summaries = {}
     with np.load(args.filters) as saved:
-        for family in ("C", "D"):
+        families = "ABCD" if {"A", "B"}.intersection(saved.files) else "CD"
+        # Match the power floor in iirnet.signal.mag for the A-D evaluation.
+        floor_db = 20 * np.log10(np.sqrt(EPS) + EPS) if families == "ABCD" else -np.inf
+        for family in families:
             filters = np.asarray(saved[family], dtype=np.float64)
             if args.limit is not None:
                 filters = filters[:args.limit]
@@ -94,7 +105,10 @@ def main():
             for index, target_sos in enumerate(filters):
                 frequencies, target_h = signal.sosfreqz(target_sos, worN=num_points)
                 target_magnitude = np.abs(target_h)
+                if not np.isfinite(target_magnitude).all():
+                    raise ValueError(f"Nonfinite target magnitude at {family}[{index}]")
                 target_db = 20 * np.log10(target_magnitude + EPS)
+                _, target_poles, _ = signal.sos2zpk(target_sos)
 
                 normalized_input = np.clip(target_db, -128, 128) / 128
                 model_input = torch.tensor(normalized_input, dtype=torch.float32)[None]
@@ -107,11 +121,12 @@ def main():
                 _, mlp_poles, _ = signal.sos2zpk(predicted_sos)
                 mlp_radius = float(np.max(np.abs(mlp_poles)))
                 mlp_db = response_db(predicted_sos, frequencies)
-                mlp_mse = float(np.mean((mlp_db - target_db) ** 2))
+                mlp_mse = magnitude_mse(mlp_db, target_db, floor_db)
 
                 row = {
                     "family": family,
                     "example": index,
+                    "target_stable": bool(np.all(np.abs(target_poles) < 1)),
                     "mlp_mse_db2": mlp_mse,
                     "mlp_rmse_db": float(np.sqrt(mlp_mse)),
                     "mlp_elapsed_ms": mlp_elapsed_ms,
@@ -127,14 +142,14 @@ def main():
                 }
 
                 try:
-                    _, target_poles, _ = signal.sos2zpk(target_sos)
-                    if not np.all(np.abs(target_poles) < 1):
+                    # A/B define magnitude targets even when their generating poles are unstable.
+                    if family in "CD" and not row["target_stable"]:
                         raise ValueError("Target filter is unstable")
                     myw_sos, elapsed_ms, max_radius = fit_myw(
                         target_sos, target_magnitude, num_points, order
                     )
                     myw_db = response_db(myw_sos, frequencies)
-                    myw_mse = float(np.mean((myw_db - target_db) ** 2))
+                    myw_mse = magnitude_mse(myw_db, target_db, floor_db)
                     row.update({
                         "myw_mse_db2": myw_mse,
                         "myw_rmse_db": float(np.sqrt(myw_mse)),
@@ -177,6 +192,8 @@ def main():
         "filter_order": order,
         "families": family_summaries,
     }
+    if families == "ABCD":
+        report["score_floor_db"] = float(floor_db)
     with (args.output / "summary.json").open("w") as handle:
         json.dump(report, handle, indent=2)
     print(f"Saved paired comparison to: {args.output}")

@@ -1,0 +1,141 @@
+{
+  "checkpoint": "checkpoints\\update3_cd_3x64.ckpt",
+  "test_filters": "results\\final\\validation\\cd_3x64\\filters.npz",
+  "frequency_points": 512,
+  "filter_order": 10,
+  "families": {
+    "A": {
+      "attempted": 250,
+      "myw_successful": 250,
+      "myw_stable": 250,
+      "mlp": {
+        "n": 250,
+        "mse_db2": 266.15350135255454,
+        "pooled_rmse_db": 16.314211637482043,
+        "median_rmse_db": 9.85299864117999,
+        "p95_rmse_db": 31.704121912411992
+      },
+      "mlp_on_myw_successful": {
+        "n": 250,
+        "mse_db2": 266.15350135255454,
+        "pooled_rmse_db": 16.314211637482043,
+        "median_rmse_db": 9.85299864117999,
+        "p95_rmse_db": 31.704121912411992
+      },
+      "myw_all_successful": {
+        "n": 250,
+        "mse_db2": 13.584305306842957,
+        "pooled_rmse_db": 3.6856892580415614,
+        "median_rmse_db": 2.2359139226730105,
+        "p95_rmse_db": 7.064590117111733
+      },
+      "myw_stable_only": {
+        "n": 250,
+        "mse_db2": 13.584305306842957,
+        "pooled_rmse_db": 3.6856892580415614,
+        "median_rmse_db": 2.2359139226730105,
+        "p95_rmse_db": 7.064590117111733
+      }
+    },
+    "B": {
+      "attempted": 250,
+      "myw_successful": 250,
+      "myw_stable": 250,
+      "mlp": {
+        "n": 250,
+        "mse_db2": 208.78131809028477,
+        "pooled_rmse_db": 14.449267043358454,
+        "median_rmse_db": 10.196146245341849,
+        "p95_rmse_db": 26.385286091923998
+      },
+      "mlp_on_myw_successful": {
+        "n": 250,
+        "mse_db2": 208.78131809028477,
+        "pooled_rmse_db": 14.449267043358454,
+        "median_rmse_db": 10.196146245341849,
+        "p95_rmse_db": 26.385286091923998
+      },
+      "myw_all_successful": {
+        "n": 250,
+        "mse_db2": 11.34411094353105,
+        "pooled_rmse_db": 3.3681019793840936,
+        "median_rmse_db": 0.7548017778559981,
+        "p95_rmse_db": 7.1662463666228655
+      },
+      "myw_stable_only": {
+        "n": 250,
+        "mse_db2": 11.34411094353105,
+        "pooled_rmse_db": 3.3681019793840936,
+        "median_rmse_db": 0.7548017778559981,
+        "p95_rmse_db": 7.1662463666228655
+      }
+    },
+    "C": {
+      "attempted": 250,
+      "myw_successful": 250,
+      "myw_stable": 250,
+      "mlp": {
+        "n": 250,
+        "mse_db2": 2.094309649686857,
+        "pooled_rmse_db": 1.447172985405289,
+        "median_rmse_db": 1.192888936532058,
+        "p95_rmse_db": 2.5236445112877317
+      },
+      "mlp_on_myw_successful": {
+        "n": 250,
+        "mse_db2": 2.094309649686857,
+        "pooled_rmse_db": 1.447172985405289,
+        "median_rmse_db": 1.192888936532058,
+        "p95_rmse_db": 2.5236445112877317
+      },
+      "myw_all_successful": {
+        "n": 250,
+        "mse_db2": 15.007037871690871,
+        "pooled_rmse_db": 3.8738918249856784,
+        "median_rmse_db": 0.3579747509971871,
+        "p95_rmse_db": 7.444231818352252
+      },
+      "myw_stable_only": {
+        "n": 250,
+        "mse_db2": 15.007037871690871,
+        "pooled_rmse_db": 3.8738918249856784,
+        "median_rmse_db": 0.3579747509971871,
+        "p95_rmse_db": 7.444231818352252
+      }
+    },
+    "D": {
+      "attempted": 250,
+      "myw_successful": 250,
+      "myw_stable": 250,
+      "mlp": {
+        "n": 250,
+        "mse_db2": 1.079653967998041,
+        "pooled_rmse_db": 1.039063986479197,
+        "median_rmse_db": 0.8954360916644464,
+        "p95_rmse_db": 1.7805852983537482
+      },
+      "mlp_on_myw_successful": {
+        "n": 250,
+        "mse_db2": 1.079653967998041,
+        "pooled_rmse_db": 1.039063986479197,
+        "median_rmse_db": 0.8954360916644464,
+        "p95_rmse_db": 1.7805852983537482
+      },
+      "myw_all_successful": {
+        "n": 250,
+        "mse_db2": 6.3889684699046665,
+        "pooled_rmse_db": 2.527640890218519,
+        "median_rmse_db": 0.2517314534851878,
+        "p95_rmse_db": 2.944649461625822
+      },
+      "myw_stable_only": {
+        "n": 250,
+        "mse_db2": 6.3889684699046665,
+        "pooled_rmse_db": 2.527640890218519,
+        "median_rmse_db": 0.2517314534851878,
+        "p95_rmse_db": 2.944649461625822
+      }
+    }
+  },
+  "score_floor_db": -79.99913145446274
+}

@@ -4,7 +4,7 @@ import numpy as np
 from argparse import ArgumentParser
 import pytorch_lightning as pl
 
-from iirnet.data import IIRFilterDataset
+from iirnet.data import IIRFilterDataset, load_abcd_validation
 from iirnet.base import IIRNet
 from iirnet.mlp import MLPModel
 from iirnet.lstm import LSTMModel
@@ -24,6 +24,7 @@ if __name__ == "__main__":
     parser.add_argument("--shuffle", action="store_true")
     parser.add_argument("--precompute", action="store_true")
     parser.add_argument("--filter_method", type=str, default="char_poly")
+    parser.add_argument("--val_filters", help="Fixed validation .npz for --filter_method abcd")
     parser.add_argument("--max_train_order", type=int, default=100)
     parser.add_argument("--batch_size", type=int, default=128)
     parser.add_argument("--num_workers", type=int, default=0)
@@ -44,6 +45,8 @@ if __name__ == "__main__":
         parser
     )  # add all the available trainer options to argparse
     args = parser.parse_args()  # parse them args
+    if args.filter_method == "abcd" and not args.val_filters:
+        parser.error("--filter_method abcd requires --val_filters")
 
     # set the log/checkpoint directory
     args.default_root_dir = os.path.join(
@@ -143,6 +146,9 @@ if __name__ == "__main__":
         "cd": torch.utils.data.ConcatDataset(
             [train_datasetC, train_datasetD]
         ),
+        "abcd": torch.utils.data.ConcatDataset(
+            [train_datasetA, train_datasetB, train_datasetD, train_datasetC]
+        ),
     }
 
     train_dataset = filter_datasets[args.filter_method]
@@ -177,7 +183,7 @@ if __name__ == "__main__":
         num_points=args.num_points,
         max_order=args.max_train_order,
         num_examples=args.num_val_examples,
-        precompute=True,
+        precompute=args.filter_method != "abcd",
     )
 
     val_datasetD = IIRFilterDataset(
@@ -185,7 +191,7 @@ if __name__ == "__main__":
         num_points=args.num_points,
         max_order=args.max_train_order,
         num_examples=args.num_val_examples,
-        precompute=True,
+        precompute=args.filter_method != "abcd",
     )
 
     val_datasetE = IIRFilterDataset(
@@ -227,6 +233,12 @@ if __name__ == "__main__":
             [val_datasetC, val_datasetD]
         ),
     }
+
+    if args.filter_method == "abcd":
+        fixed = load_abcd_validation(args.val_filters, args.num_points, args.max_train_order)
+        filter_val_datasets["abcd"] = fixed
+        args.num_val_examples = len(fixed) // 4
+        print(f"A-D: {len(train_dataset)} training, {len(fixed)} fixed validation filters")
 
     val_dataloader = torch.utils.data.DataLoader(
         filter_val_datasets[args.filter_method],

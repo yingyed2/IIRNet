@@ -76,6 +76,10 @@ class IIRFilterDataset(torch.utils.data.Dataset):
                 self.max_order,
             )
 
+        return self.to_tensors(mag, phs, real, imag, sos)
+
+    @staticmethod
+    def to_tensors(mag, phs, real, imag, sos):
         mag_dB = 20 * np.log10(mag + 1e-8)
         mag_dB_norm = np.clip(mag_dB, a_min=-128, a_max=128) / 128
 
@@ -88,3 +92,19 @@ class IIRFilterDataset(torch.utils.data.Dataset):
         sos = torch.tensor(sos.astype("float32"))
 
         return mag_dB, mag_dB_norm, phs, real, imag, sos
+
+
+def load_abcd_validation(path, num_points, order):
+    """Build the same six training tensors from the saved validation filters."""
+    with np.load(path) as saved:
+        groups = np.stack([saved[k] for k in "ABCD"])
+    if groups.ndim != 4 or groups.shape[1] == 0 or groups.shape[2:] != ((order + 1) // 2, 6):
+        raise ValueError(f"Unexpected A-D validation shape: {groups.shape}")
+    sos = np.concatenate(groups).astype(np.float64)
+    h = np.stack([scipy.signal.sosfreqz(s, worN=num_points)[1] for s in sos])
+    if not np.isfinite(h).all():
+        raise ValueError("Nonfinite validation response")
+    tensors = IIRFilterDataset.to_tensors(
+        np.abs(h), np.unwrap(np.angle(h)), h.real, h.imag, sos
+    )
+    return torch.utils.data.TensorDataset(*tensors)
